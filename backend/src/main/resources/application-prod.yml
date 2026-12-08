@@ -1,0 +1,8 @@
+# Structured JSON logs (Elastic Common Schema), one object per line; MDC fields such as requestId included.
+logging:
+  structured:
+    format:
+      console: ecs
+springdoc:
+  api-docs.enabled: false
+  swagger-ui.enabled: false

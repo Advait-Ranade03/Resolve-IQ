@@ -1,0 +1,17 @@
+app:
+  security:
+    jwt-secret: test-only-secret-that-is-long-enough-for-hs256
+    secure-cookies: false
+  ai:
+    provider: stub
+    timeout: 2s
+    retry-backoff: 10ms
+  storage:
+    directory: ./target/test-uploads
+  scheduling:
+    enabled: false
+  demo:
+    enabled: false
+logging:
+  level:
+    com.resolveiq: WARN

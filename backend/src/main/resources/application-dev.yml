@@ -1,0 +1,8 @@
+# Local development and demos only: SPRING_PROFILES_ACTIVE=dev
+app:
+  security:
+    allow-ephemeral-secret: true
+    secure-cookies: false
+  demo:
+    enabled: ${DEMO_DATA:true}
+    password: ${DEMO_PASSWORD:Demo@12345}

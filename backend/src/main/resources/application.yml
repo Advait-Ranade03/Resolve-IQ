@@ -1,0 +1,129 @@
+spring:
+  application:
+    name: resolveiq
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/resolveiq}
+    username: ${DB_USERNAME:resolveiq}
+    password: ${DB_PASSWORD:}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:15}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc.time_zone: UTC
+        jdbc.batch_size: 50
+        default_batch_fetch_size: 50
+        # Collections are never paged in memory; fail loudly if a query would do so.
+        query.fail_on_pagination_over_collection_fetch: true
+  flyway:
+    enabled: true
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 12MB
+  http:
+    client:
+      connect-timeout: 3s
+      read-timeout: ${AI_READ_TIMEOUT:120s}
+  mail:
+    host: ${MAIL_HOST:localhost}
+    port: ${MAIL_PORT:1025}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail.smtp.auth: ${MAIL_SMTP_AUTH:false}
+      mail.smtp.starttls.enable: ${MAIL_STARTTLS:false}
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 5000
+  ai:
+    retry:
+      # Retries are owned by AiExecutionService, so Spring AI must not add its own on top.
+      max-attempts: 1
+    ollama:
+      base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
+      init:
+        pull-model-strategy: never
+      chat:
+        options:
+          model: ${OLLAMA_CHAT_MODEL:llama3.2:3b}
+          temperature: 0.1
+          num-ctx: 8192
+      embedding:
+        options:
+          model: ${OLLAMA_EMBEDDING_MODEL:nomic-embed-text}
+
+server:
+  port: ${SERVER_PORT:8080}
+  shutdown: graceful
+  # Behind nginx the client address comes from X-Forwarded-For; only private-range proxies are trusted.
+  forward-headers-strategy: native
+  error:
+    include-message: never
+
+management:
+  endpoints.web.exposure.include: health,info,metrics
+  endpoint.health.probes.enabled: true
+  health.mail.enabled: false
+
+springdoc:
+  swagger-ui.path: /swagger-ui.html
+
+logging:
+  pattern:
+    level: "%5p [%X{requestId:-}]"
+
+app:
+  organization-name: ${ORGANIZATION_NAME:Northwind Systems}
+  frontend-url: ${FRONTEND_URL:http://localhost:5173}
+  security:
+    # HS256 key, at least 32 characters. Generate one with: openssl rand -base64 48
+    jwt-secret: ${JWT_SECRET:}
+    allow-ephemeral-secret: false
+    access-token-ttl: 15m
+    refresh-token-ttl: 7d
+    # Two tabs refreshing at once is normal; replay after this window is treated as theft.
+    refresh-reuse-grace: 20s
+    secure-cookies: ${SECURE_COOKIES:true}
+    max-login-failures: 5
+    login-lockout: 10m
+  ai:
+    # ollama     - local LLM through Spring AI, with the rule-based engine as fallback
+    # rule-based - no model at all; deterministic keyword engine only
+    provider: ${AI_PROVIDER:ollama}
+    timeout: ${AI_TIMEOUT:90s}
+    max-attempts: 2
+    retry-backoff: 1s
+    worker-threads: ${AI_WORKER_THREADS:2}
+    circuit-failure-threshold: 3
+    circuit-cooldown: 60s
+    stale-after: 6m
+  rag:
+    chunk-size: 900
+    chunk-overlap: 150
+    top-k: 5
+  storage:
+    directory: ${STORAGE_DIR:./data/uploads}
+  mail:
+    enabled: ${MAIL_ENABLED:false}
+    from: ${MAIL_FROM:support@northwind.example}
+    max-attempts: 3
+  scheduling:
+    sla-check-interval: 60s
+    maintenance-interval: 60s
+  # Defaults for values administrators can change at runtime on the Settings page.
+  settings:
+    duplicate.semantic-threshold: "0.78"
+    duplicate.lexical-threshold: "0.35"
+    rag.semantic-threshold: "0.60"
+    rag.lexical-threshold: "0.22"
+    sla.warning-percent: "80"
+  demo:
+    enabled: ${DEMO_DATA:false}
+    password: ${DEMO_PASSWORD:}
+  # Creates the first administrator when none exists. Not needed with demo data.
+  bootstrap-admin:
+    email: ${ADMIN_EMAIL:}
+    password: ${ADMIN_PASSWORD:}

@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+      # CI=true is set by GitHub, so the database tests must run here: they are never skipped.
+      - run: chmod +x mvnw && ./mvnw -B verify
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: test-reports
+          path: backend/target/surefire-reports
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run build
+
+  # Starts the whole stack without a language model, as a new developer would.
+  stack:
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create configuration
+        run: |
+          echo "DB_PASSWORD=$(openssl rand -hex 16)" >> .env
+          echo "JWT_SECRET=$(openssl rand -hex 32)" >> .env
+          echo "AI_PROVIDER=rule-based" >> .env
+      - run: docker compose up --build --detach --wait --wait-timeout 300
+      - name: Sign in through the frontend and read tickets
+        run: |
+          token=$(curl -fsS http://localhost:3000/api/v1/auth/login -H 'Content-Type: application/json' \
+            -d '{"email":"admin@northwind.example","password":"Demo@12345"}' | jq -er .data.accessToken)
+          curl -fsS http://localhost:3000/api/v1/tickets -H "Authorization: Bearer $token" | jq -e '.data.totalItems >= 30'
+          curl -fsS http://localhost:3000/api/v1/analytics/overview -H "Authorization: Bearer $token" | jq -e '.data.totals.total > 0'
+          curl -fsS http://localhost:3000/api/v1/knowledge/ask -H "Authorization: Bearer $token" -H 'Content-Type: application/json' \
+            -d '{"question":"Why does my VPN disconnect every few minutes?"}' | jq -e '.data.grounded'
+      - if: failure()
+        run: docker compose logs
